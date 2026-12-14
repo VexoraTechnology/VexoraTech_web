@@ -1,0 +1,575 @@
+@import "tailwindcss";
+
+/*
+  Vexora design tokens (from the brand brief): a dark base with restrained gold accents, Manrope for headings and Inter for text.
+  `static` keeps every variable in the output, so plain CSS files such as the footer's can use them too.
+*/
+@theme static {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "Manrope Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-footer: "Figtree Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+
+  --color-ink: #08090b;
+  --color-surface: #111318;
+  --color-card: #171a20;
+  --color-gold: #d6a344;
+  --color-gold-light: #f1c875;
+  --color-fg: #ffffff;
+  --color-muted: #a5aab4;
+  --color-line: rgb(255 255 255 / 0.09);
+}
+
+/* Touch screens have no hover, so tilt, spotlight and lift effects are written for devices that do. */
+@custom-variant hoverable (@media (hover: hover) and (pointer: fine));
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-ink);
+    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--color-fg);
+    background-color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: rgb(214 163 68 / 0.35);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold-light);
+    outline-offset: 3px;
+    border-radius: 0.25rem;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+  }
+
+  .section {
+    padding-block: clamp(4.5rem, 9vw, 8rem);
+  }
+
+  .section-alt {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent 70%), var(--color-surface);
+    border-block: 1px solid var(--color-line);
+  }
+
+  /* Type scale: one display size for the home hero, then page, section and card headings. */
+  .h-display {
+    font-weight: 700;
+    font-size: clamp(2.75rem, 1.2rem + 6.2vw, 5.75rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .h-page {
+    font-weight: 700;
+    font-size: clamp(2.25rem, 1.3rem + 3.6vw, 4rem);
+    line-height: 1.05;
+    letter-spacing: -0.032em;
+  }
+
+  .h-section {
+    font-weight: 700;
+    font-size: clamp(1.875rem, 1.2rem + 2.2vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.026em;
+  }
+
+  .h-card {
+    font-weight: 650;
+    font-size: 1.375rem;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+
+  .lede {
+    font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+    line-height: 1.65;
+    color: var(--color-muted);
+    max-width: 40rem;
+  }
+
+  .copy {
+    color: var(--color-muted);
+    line-height: 1.75;
+    max-width: 42rem;
+  }
+
+  /* Section label: sentence case, with a short rule that ties it to the heading beside it. */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-gold);
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 1.75rem;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.7;
+  }
+
+  /* Heading block: label in a left gutter on wide screens, stacked above the heading on small ones. */
+  .section-head {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  @media (min-width: 64rem) {
+    .section-head {
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      column-gap: 3rem;
+      align-items: start;
+    }
+
+    .section-head > .eyebrow {
+      padding-top: 0.85rem;
+    }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.875rem;
+    border: 1px solid transparent;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      color 0.2s,
+      transform 0.2s,
+      box-shadow 0.2s;
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn[disabled],
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+
+  .btn-primary {
+    background: var(--color-gold);
+    color: var(--color-ink);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.28) inset,
+      0 10px 28px -10px rgb(214 163 68 / 0.55);
+  }
+
+  .btn-primary:hover:not([disabled]) {
+    background: var(--color-gold-light);
+  }
+
+  .btn-secondary {
+    border-color: rgb(255 255 255 / 0.2);
+    background: rgb(255 255 255 / 0.02);
+    color: #fff;
+  }
+
+  .btn-secondary:hover:not([disabled]) {
+    border-color: rgb(214 163 68 / 0.65);
+    background: rgb(214 163 68 / 0.08);
+  }
+
+  /* Text link with an underline that draws in from the left. */
+  .link-line {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    padding-bottom: 2px;
+    transition: background-size 0.3s;
+  }
+
+  .link-line:hover,
+  .link-line:focus-visible {
+    background-size: 100% 1px;
+  }
+
+  .surface {
+    position: relative;
+    border-radius: 1.25rem;
+    border: 1px solid var(--color-line);
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.008)),
+      var(--color-card);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  .badge::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .badge-gold {
+    color: var(--color-gold-light);
+    border-color: rgb(214 163 68 / 0.4);
+    background: rgb(214 163 68 / 0.08);
+  }
+
+  /* Form controls share one look so every field, select and text area stays consistent. */
+  .field-input {
+    width: 100%;
+    min-height: 3rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.03);
+    padding: 0.75rem 1rem;
+    font: inherit;
+    color: #fff;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s,
+      background-color 0.2s;
+  }
+
+  .field-input::placeholder {
+    color: #8b909b;
+  }
+
+  .field-input:hover {
+    border-color: rgb(255 255 255 / 0.3);
+  }
+
+  .field-input:focus-visible {
+    outline: none;
+    border-color: var(--color-gold);
+    background: rgb(255 255 255 / 0.05);
+    box-shadow: 0 0 0 3px rgb(214 163 68 / 0.25);
+  }
+
+  .field-input[aria-invalid="true"] {
+    border-color: #f87171;
+    box-shadow: 0 0 0 3px rgb(248 113 113 / 0.14);
+  }
+
+  select.field-input {
+    appearance: none;
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a5aab4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+    background-size: 1.1rem;
+  }
+
+  select.field-input option {
+    background: var(--color-card);
+    color: #fff;
+  }
+
+  textarea.field-input {
+    min-height: 9.5rem;
+    resize: vertical;
+    line-height: 1.6;
+  }
+
+  .page-enter {
+    animation: page-enter 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .pulse-gold {
+    animation: gold-pulse 1.8s ease-in-out infinite;
+  }
+
+  .skeleton {
+    border-radius: 0.75rem;
+    background: linear-gradient(100deg, rgb(255 255 255 / 0.04) 30%, rgb(255 255 255 / 0.09) 50%, rgb(255 255 255 / 0.04) 70%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+/* Cursor-driven effects only exist where there is a cursor. A tiny script feeds --mx/--my and --rx/--ry to these rules. */
+@media (hover: hover) and (pointer: fine) {
+  .spotlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s;
+    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgb(214 163 68 / 0.12), transparent 65%);
+  }
+
+  .spotlight:hover::after {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .lift {
+    transition:
+      transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.4s,
+      border-color 0.3s;
+  }
+
+  .lift:hover {
+    transform: perspective(1000px) translateY(-6px) rotateX(1.4deg);
+    border-color: rgb(214 163 68 / 0.4);
+    box-shadow:
+      0 34px 56px -34px rgb(0 0 0 / 0.9),
+      0 14px 28px -14px rgb(214 163 68 / 0.18);
+  }
+
+  .tilt {
+    transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.25s ease-out;
+    will-change: transform;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gold-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Shown by index.html before the app loads, so nobody stares at a blank dark page. React replaces it on mount. */
+.boot {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+}
+
+.boot img {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1.1rem;
+  animation: gold-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Staggered entrance for the first screen of a page: one orchestrated moment, not an effect on every section. */
+.rise {
+  animation: page-enter 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  border-radius: 0.75rem;
+  background: var(--color-gold);
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* Hero circuit trace (HeroTrace.tsx): the lines draw in once, then one gold signal runs along the main trace and lights its ring. */
+.trace-line {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.17);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: trace-draw 1.9s cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(0.25s + var(--i, 0) * 0.16s);
+}
+
+.trace-end {
+  fill: var(--color-ink);
+  stroke: rgb(255 255 255 / 0.42);
+  stroke-width: 1.25;
+  opacity: 0;
+  animation: trace-fade 0.6s ease-out forwards;
+  animation-delay: calc(1.5s + var(--i, 0) * 0.16s);
+}
+
+.trace-end-main {
+  stroke: var(--color-gold);
+}
+
+/* Period 2060 is longer than the path, so the dash never repeats along it. */
+.trace-signal {
+  fill: none;
+  stroke: var(--color-gold-light);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 60 2000;
+  stroke-dashoffset: 60;
+  filter: drop-shadow(0 0 4px rgb(241 200 117 / 0.8));
+  animation: trace-run 7s linear 3s infinite;
+}
+
+.trace-pulse {
+  fill: none;
+  stroke: var(--color-gold-light);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: trace-arrive 7s ease-out 3s infinite;
+}
+
+@keyframes trace-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes trace-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes trace-run {
+  0% {
+    stroke-dashoffset: 60;
+  }
+  60%,
+  100% {
+    stroke-dashoffset: -1000;
+  }
+}
+
+@keyframes trace-arrive {
+  0%,
+  57% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  62% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trace-signal,
+  .trace-pulse {
+    display: none;
+  }
+}
+
+/* Typographic plate for products and projects that have no screenshot yet: a blueprint grid and a faint gold light. */
+.plate-grid {
+  background-image:
+    radial-gradient(26rem 13rem at 100% 0%, rgb(214 163 68 / 0.17), transparent 70%),
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size:
+    auto,
+    32px 32px,
+    32px 32px;
+}

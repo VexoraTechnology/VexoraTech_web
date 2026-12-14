@@ -1,0 +1,625 @@
+/*
+  Vexora footer: warm paper, near-black ink, one muted grey, and the illustration's own yellow and blue.
+
+  On desktop (1200px and up) every length is in em from one root size that follows the viewport, so 1em is 16px on a
+  1512px-wide screen and the layout keeps the same proportions at any desktop width. Below that the footer is a simple stack.
+  The colours are defined here, on the footer, instead of in the site theme, so the footer stays a self-contained block.
+  Rules are unlayered on purpose: they must win over Tailwind's reset, which lives in a cascade layer.
+*/
+.vx-footer {
+  --paper: #ebe4d6;
+  --paper-light: #f3eee4;
+  --field: #f4ede1;
+  --ink: #171512;
+  --button: #181619;
+  --muted: #6a655c;
+  --line: #dcd5c7;
+  --blue: #5b78ad;
+  --error: #9a2f20;
+  --ok: #2f5a45;
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--paper) 0%, var(--paper) 55%, var(--paper-light) 100%);
+  font-family: var(--font-footer);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.vx-footer :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 0.3em;
+}
+
+/* Soft light from the left of the wall, and a lighter floor under the illustration. */
+.vx-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(46em 30em at 12% 34%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 70%),
+    radial-gradient(72em 20em at 26% 100%, rgb(248 244 235 / 0.95), rgb(248 244 235 / 0) 75%);
+}
+
+.vx-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.vx-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 94.5em;
+  margin-inline: auto;
+  padding: 4rem 1.5rem 0;
+}
+
+.vx-top {
+  display: grid;
+  gap: 3.25rem;
+}
+
+/* Brand */
+.vx-lockup {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.vx-tile {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  margin-top: 0.4rem;
+  border-radius: 0.7rem;
+  box-shadow: 0 0.4rem 1rem -0.5rem rgb(23 21 18 / 0.55);
+}
+
+.vx-wordmark {
+  display: flex;
+  flex-direction: column;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.vx-tagline {
+  max-width: 12em;
+  margin: 0.75rem 0 0;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+/* Link columns */
+.vx-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.25rem 1.5rem;
+}
+
+.vx-group-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.vx-group-list {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vx-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--muted);
+  text-decoration: none;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.vx-link:hover,
+.vx-link:focus-visible {
+  color: var(--ink);
+  transform: translateX(3px);
+}
+
+/* Call to action: heading, text, the joined email field and button, and the social icons */
+.vx-cta {
+  position: relative;
+}
+
+.vx-cta-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.vx-cta-text {
+  max-width: 26rem;
+  margin: 0.6rem 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.vx-form {
+  position: relative;
+  max-width: 26rem;
+  margin-top: 1.5rem;
+}
+
+.vx-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.vx-input {
+  width: 100%;
+  min-width: 0;
+  height: 3.5rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+.vx-input::placeholder {
+  color: #756f64;
+  opacity: 1;
+}
+
+.vx-input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 1rem;
+}
+
+.vx-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  height: 3.5rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--button);
+  color: #fff;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.vx-submit:hover {
+  background: #2c2a2f;
+}
+
+.vx-submit:active {
+  transform: scale(0.98);
+}
+
+.vx-submit[disabled] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.vx-feedback {
+  min-height: 1.4em;
+  margin: 0.5rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.vx-feedback[data-tone="error"] {
+  color: var(--error);
+}
+
+.vx-feedback[data-tone="ok"] {
+  color: var(--ok);
+}
+
+.vx-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.vx-note a {
+  color: var(--ink);
+}
+
+.vx-link-inline {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vx-spin {
+  width: 1em;
+  height: 1em;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: vx-spin 0.8s linear infinite;
+}
+
+@keyframes vx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vx-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0 -0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.vx-social a {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.8rem;
+  color: var(--muted);
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease,
+    filter 0.2s ease;
+}
+
+.vx-social a:hover,
+.vx-social a:focus-visible {
+  color: var(--ink);
+  transform: translateY(-3px) scale(1.08);
+  filter: drop-shadow(0 6px 8px rgb(23 21 18 / 0.18));
+}
+
+.vx-social svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* Illustration: in the page flow on small screens, pinned to the lower left on desktop */
+.vx-scene {
+  position: relative;
+  width: min(100%, 30rem);
+  margin: 3rem auto 0;
+  aspect-ratio: 13 / 12;
+  pointer-events: none;
+}
+
+.vx-scene-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.vx-hand {
+  font-family: var(--font-hand);
+  font-weight: 500;
+  fill: #3f3210;
+}
+
+.vx-z {
+  font-family: var(--font-footer);
+  font-weight: 700;
+  font-size: 44px;
+  fill: var(--blue);
+}
+
+.vx-code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 30px;
+  font-weight: 600;
+  fill: var(--blue);
+}
+
+/* Bottom bar */
+.vx-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding: 1.5rem 0 2rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.vx-copyright {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.vx-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vx-legal .vx-link {
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 640px) {
+  .vx-inner {
+    padding-inline: 2.5rem;
+  }
+
+  .vx-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .vx-pill {
+    flex-direction: row;
+    gap: 0;
+    height: 3.75rem;
+    border-radius: 1.25rem;
+    background: var(--field);
+  }
+
+  .vx-input {
+    flex: 1;
+    height: auto;
+    border-radius: 1.25rem 0 0 1.25rem;
+    background: transparent;
+  }
+
+  .vx-input:focus-visible {
+    border-radius: 1.25rem;
+  }
+
+  .vx-submit {
+    height: auto;
+    border-radius: 1.25rem;
+  }
+
+}
+
+@media (min-width: 900px) {
+  .vx-bottom {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+/* Desktop: the reference layout, scaled with the viewport */
+@media (min-width: 1200px) {
+  .vx-footer {
+    font-size: clamp(13px, 1.0582vw, 20.3px);
+  }
+
+  .vx-inner {
+    min-height: 55.1em;
+    padding: 0 2.25em 0 4.9375em;
+  }
+
+  .vx-top {
+    grid-template-columns: 22.5em minmax(0, 1fr) 26.25em;
+    gap: 0;
+    align-items: start;
+    padding-top: 5.1em;
+  }
+
+  .vx-lockup {
+    gap: 0.9em;
+  }
+
+  .vx-tile {
+    width: 3.5em;
+    height: 3.5em;
+    margin-top: 0.55em;
+    border-radius: 0.8em;
+  }
+
+  .vx-wordmark {
+    font-size: 3em;
+  }
+
+  .vx-tagline {
+    max-width: 12em;
+    margin-top: 0.625em;
+    font-size: 1.4em;
+  }
+
+  .vx-links {
+    display: flex;
+    gap: 2.75em;
+    padding: 0.15em 1.5em 0 0;
+  }
+
+  .vx-group-title {
+    font-size: 1.3em;
+    line-height: 1.2;
+  }
+
+  .vx-group-list {
+    margin-top: 1.58em;
+  }
+
+  .vx-link {
+    min-height: 0;
+    padding-block: 0.75em;
+    font-size: 1.2em;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .vx-cta {
+    padding: 0.1em 0 0 3.25em;
+  }
+
+  .vx-cta::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 18.9em;
+    background: var(--line);
+  }
+
+  .vx-cta-title {
+    font-size: 1.7em;
+  }
+
+  .vx-cta-text {
+    max-width: 18.4em;
+    margin-top: 0.85em;
+    font-size: 1.25em;
+  }
+
+  .vx-form {
+    max-width: none;
+    margin-top: 2.4em;
+  }
+
+  .vx-pill {
+    height: 4.3em;
+    border-radius: 1.4em;
+  }
+
+  .vx-input {
+    padding: 0 0.9em 0 1.25em;
+    border-radius: 1.4em 0 0 1.4em;
+    font-size: 1.15em;
+  }
+
+  .vx-input:focus-visible {
+    border-radius: 1.4em;
+  }
+
+  .vx-submit {
+    padding: 0 1.5em;
+    border-radius: 1.4em;
+    font-size: 1.1em;
+  }
+
+  .vx-feedback {
+    position: absolute;
+    top: 100%;
+    left: 0.4em;
+    min-height: 0;
+    margin: 0.45em 0 0;
+    font-size: 0.95em;
+  }
+
+  .vx-note {
+    position: absolute;
+    top: calc(100% + 2.5em);
+    left: 0;
+  }
+
+  .vx-social {
+    gap: 1.5em;
+    margin: 3em 0 0 -0.4em;
+  }
+
+  .vx-social a {
+    width: 3em;
+    height: 3em;
+    border-radius: 0.8em;
+  }
+
+  .vx-social svg {
+    width: 1.8em;
+    height: 1.8em;
+  }
+
+  .vx-scene {
+    position: absolute;
+    top: 16em;
+    left: 0;
+    width: 32.5em;
+    height: 30em;
+    margin: 0;
+    aspect-ratio: auto;
+  }
+
+  .vx-bottom {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2em;
+    margin: auto 2.5em 0 0;
+    padding: 2.35em 0;
+  }
+
+  .vx-copyright,
+  .vx-legal .vx-link {
+    font-size: 1.1em;
+  }
+
+  .vx-legal {
+    gap: 0 3.45em;
+  }
+
+  .vx-legal .vx-link {
+    padding-block: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-link,
+  .vx-social a,
+  .vx-submit {
+    transition: color 0.2s ease;
+  }
+
+  .vx-link:hover,
+  .vx-link:focus-visible,
+  .vx-social a:hover,
+  .vx-social a:focus-visible,
+  .vx-submit:active {
+    transform: none;
+  }
+}

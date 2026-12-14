@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090b" />
+    <!-- Painted before the stylesheet arrives, so the page never flashes white. -->
+    <style>
+      html {
+        background: #08090b;
+        color-scheme: dark;
+      }
+    </style>
+    <noscript>
+      <style>
+        .boot {
+          display: none;
+        }
+      </style>
+    </noscript>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!--
+      Everything between the two markers (title, description, canonical address, Open Graph and Twitter tags) is rewritten for
+      each page: by the Vite plugin while developing and building, and by the production server on every request (see
+      src/lib/seo.ts). Keep the markers, and keep any other title tag out of this file. The title below is only the fallback.
+    -->
+    <!--seo:start-->
+    <title>Vexora Technology — Software Development &amp; Technology Solutions</title>
+    <!--seo:end-->
+  </head>
+  <body>
+    <!-- The logo shows while the scripts load; React replaces it as soon as the site mounts. -->
+    <div id="root">
+      <div class="boot"><img src="/brand/vexora-logo-256.webp" alt="" width="72" height="72" /></div>
+    </div>
+    <noscript>
+      <p style="margin: 0; padding: 4rem 1.5rem; max-width: 40rem; margin-inline: auto; font: 1rem/1.6 system-ui, sans-serif; color: #fff">
+        Vexora Technology builds web applications, mobile apps, AI-powered software, and custom digital products. This website
+        needs JavaScript to run. Please turn it on in your browser and reload the page.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
