@@ -203,12 +203,13 @@ describe("the legal pages and Web3Forms email delivery", () => {
   it("name Web3Forms as a service that receives inquiries, in the Privacy Policy, when it is on", () => {
     const sharing = sectionText(withWeb3forms("privacy-policy"), "Data sharing and third-party services");
     expect(sharing).toContain("Web3Forms");
-    expect(sharing).toContain("after the website has saved your inquiry, your browser also sends it to Web3Forms");
-    expect(sharing).toContain("your IP address and browser details");
+    expect(sharing).toContain("sent to our inbox through Web3Forms");
+    expect(sharing).toContain("receives what you typed into the form");
     expect(sharing).toContain("its own privacy policy");
-    // Only one email service is described, so the page never claims the site's own server sends the email as well.
+    expect(sharing).not.toContain("your browser");
+    expect(sharing).not.toContain("IP address");
+    // Only one email service is described, so the page never claims Resend sends the email as well.
     expect(sharing).not.toContain("Resend");
-    expect(sharing).not.toContain("when notifications are switched on");
 
     expect(sectionText(withWeb3forms("privacy-policy"), "Information we collect")).toContain("also passed to Web3Forms");
     expect(sectionText(withWeb3forms("privacy-policy"), "Data retention")).toContain("Web3Forms, which keeps its own copy");
@@ -220,9 +221,10 @@ describe("the legal pages and Web3Forms email delivery", () => {
     expect(sectionText(withoutWeb3forms("privacy-policy"), "Data retention")).toContain("If email notifications are switched on");
   });
 
-  it("tell the cookie page that the email request carries no cookies, and still list no cookies at all", () => {
+  it("keep the cookie page free of third-party Web3Forms requests because delivery stays on the server", () => {
     const cookie = withWeb3forms("cookie-policy");
-    expect(sectionText(cookie, "Third-party cookies")).toContain("sent without cookies");
+    expect(cookie).toEqual(withoutWeb3forms("cookie-policy"));
+    expect(allText(cookie!).join("\n")).not.toMatch(/web3forms/i);
     expect(cookie?.summary).toContain("sets no cookies");
     const types = cookie?.sections.find((section) => section.heading === "Types of cookies used");
     expect(types?.items).toEqual(["Essential cookies: none.", "Analytics cookies: none.", "Preference cookies: none.", "Third-party cookies: none."]);

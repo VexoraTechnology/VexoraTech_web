@@ -15,6 +15,9 @@ dist-ssr
 # Secrets and runtime data (inquiries are personal data: keep them out of version control)
 .env
 .env.production
+server/.env
+server/.env.production
+server/*.local
 data/
 
 # Editor directories and files

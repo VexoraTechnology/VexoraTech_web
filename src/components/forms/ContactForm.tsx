@@ -10,8 +10,6 @@ import {
   type ContactInput,
   type ContactResponse,
 } from "../../lib/validation";
-import { EMAIL_FAILED_NOTE, sendInquiryEmail } from "../../lib/web3forms";
-import { web3formsAccessKey } from "../../lib/web3forms-env";
 import Icon from "../ui/Icon";
 
 type Status = "idle" | "loading" | "success" | "error";
@@ -175,14 +173,7 @@ export default function ContactForm({ initialEmail = "", initialService = "" }: 
       const answer = await readAnswer(response);
 
       if (response.ok && answer?.ok === true) {
-        // Our server has saved the inquiry. When Web3Forms is set up, the browser now asks it to email the same details (see
-        // lib/web3forms.ts for why this is done from here). The visitor does not wait for it, and its failure changes nothing for them.
-        if (web3formsAccessKey) {
-          const service = getVisibleServices().find((item) => item.slug === result.value.serviceRequired);
-          void sendInquiryEmail(result.value, service?.title ?? result.value.serviceRequired, web3formsAccessKey).then((sent) => {
-            if (!sent) console.warn(EMAIL_FAILED_NOTE);
-          });
-        }
+        // Our server has saved the inquiry and handles any configured email notifications strictly server-side.
         setValues(EMPTY);
         setStatus("success");
         return;

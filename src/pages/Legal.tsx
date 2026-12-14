@@ -1,8 +1,7 @@
 import PageHero from "../components/ui/PageHero";
 import RichText from "../components/ui/RichText";
 import { getLegalPage, legalSettings } from "../config/legal";
-import { newsletterHandlerFromEnv } from "../lib/subscribe";
-import { web3formsAccessKey } from "../lib/web3forms-env";
+import { getRuntimeFeatures } from "../lib/runtime-config";
 import NotFound from "./NotFound";
 
 // "2026-12-06" -> "December 6, 2026". Parsed as UTC and formatted as UTC so the day never shifts with the visitor's time zone.
@@ -15,7 +14,8 @@ function formatDate(iso: string): string {
 export default function Legal({ slug }: { readonly slug: string }) {
   // The text follows the site's real behavior: the footer's email box changes when a newsletter service is connected, and the
   // privacy and cookie pages name Web3Forms when the contact form sends its email notification through it.
-  const page = getLegalPage(slug, { newsletter: newsletterHandlerFromEnv !== undefined, web3forms: web3formsAccessKey !== "" });
+  const { newsletter, web3forms } = getRuntimeFeatures();
+  const page = getLegalPage(slug, { newsletter, web3forms });
   if (!page) return <NotFound />;
 
   return (

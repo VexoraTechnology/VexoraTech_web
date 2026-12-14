@@ -1,3 +1,5 @@
+import { getRuntimeFeatures } from "./runtime-config.ts";
+
 const REQUEST_TIMEOUT_MS = 10_000;
 
 // Submits an email and resolves on success. It rejects on any failure, and must stop work when `signal` aborts.
@@ -32,5 +34,10 @@ export function createNewsletterHandler(endpoint: string | undefined): Newslette
   };
 }
 
-// Handler configured through VITE_NEWSLETTER_ENDPOINT, resolved once at load time.
-export const newsletterHandlerFromEnv = createNewsletterHandler(import.meta.env.VITE_NEWSLETTER_ENDPOINT);
+/**
+ * Returns the newsletter submit handler when enabled by the server (`NEWSLETTER_ENDPOINT`), posting only to same-origin
+ * `/api/newsletter` so upstream endpoints and credentials remain strictly on the server.
+ */
+export function getNewsletterHandler(): NewsletterHandler | undefined {
+  return getRuntimeFeatures().newsletter ? createNewsletterHandler("/api/newsletter") : undefined;
+}

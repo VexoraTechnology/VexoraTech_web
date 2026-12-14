@@ -4,7 +4,7 @@
 //   - the only data collected is what a visitor types into the inquiry form, stored in the site's own database;
 //   - no cookies, local storage, analytics, advertising, accounts, or third-party scripts, fonts or embeds;
 //   - the server briefly remembers an address in memory to rate-limit the form, and writes it nowhere;
-//   - an optional email notification goes out either from the server through Resend, or from the visitor's browser through Web3Forms
+//   - an optional email notification goes out from the server through either Resend or Web3Forms
 //     (the two are never both on, so each page names only the one in use).
 // If you change any of that (add analytics, accounts, a CRM, a newsletter service, cookies), update these pages in the same change.
 //
@@ -55,13 +55,13 @@ export const legalSettings: LegalSettings = {
 
 export interface LegalOptions {
   /**
-   * True when the footer shows a newsletter sign-up (VITE_NEWSLETTER_ENDPOINT is set). Without one, the footer email box only
-   * carries the typed address to the contact form, and the privacy policy says exactly that.
+   * True when the footer shows a newsletter sign-up (NEWSLETTER_ENDPOINT is set on the server). Without one, the footer email box
+   * only carries the typed address to the contact form, and the privacy policy says exactly that.
    */
   readonly newsletter?: boolean;
   /**
-   * True when the contact form also asks Web3Forms to email each saved inquiry (VITE_WEB3FORMS_ACCESS_KEY is set). The browser sends
-   * that request, so the privacy and cookie pages must name Web3Forms. Without it they describe the optional server-side email instead.
+   * True when the server emails each saved inquiry through Web3Forms (WEB3FORMS_ACCESS_KEY is set on the server). Without it, the
+   * privacy policy describes the optional server-side email through Resend instead.
    */
   readonly web3forms?: boolean;
 }
@@ -113,7 +113,7 @@ function privacyPolicy({ newsletter = false, web3forms = false }: LegalOptions):
   const sharing = [
     "Hosting: the website and the database that holds inquiries run on a server supplied by our hosting provider.",
     web3forms
-      ? "Email delivery: after the website has saved your inquiry, your browser also sends it to Web3Forms (web3forms.com), a form-to-email service, which emails it to us. Web3Forms receives what you typed into the form and, as with any web request, your IP address and browser details, and it handles them under its own privacy policy."
+      ? "Email delivery: when notifications are switched on, each inquiry is also sent to our inbox through Web3Forms (web3forms.com), a form-to-email service, which receives what you typed into the form and handles it under its own privacy policy."
       : "Email delivery: when notifications are switched on, each inquiry is also sent to our inbox through Resend, an email delivery service, which handles the message under its own privacy policy.",
     ...(newsletter
       ? ["Newsletter sign-up: addresses entered in the footer sign-up are passed to the email service we use to manage the newsletter."]
@@ -318,7 +318,7 @@ function disclaimer(): LegalPage {
 // Cookie Policy
 // ---------------------------------------------------------------------------------------------------------------------------
 
-function cookiePolicy({ web3forms = false }: LegalOptions): LegalPage {
+function cookiePolicy(): LegalPage {
   return {
     slug: "cookie-policy",
     title: "Cookie Policy",
@@ -349,9 +349,6 @@ function cookiePolicy({ web3forms = false }: LegalOptions): LegalPage {
       ]),
       section("Third-party cookies", [
         "No third party sets cookies through this website. It loads no advertising, social media widgets, embedded videos, maps or analytics services, and its fonts and images are served from the website itself. Links to other websites, such as social media profiles, lead away from this site, and those sites have their own cookie policies.",
-        ...(web3forms
-          ? ["When you send an inquiry, your browser also contacts Web3Forms to have it emailed to us. That request is sent without cookies, and the browser is told not to keep any that come back."]
-          : []),
       ]),
       CHANGES_TO_POLICY("the website starts to use cookies or similar technologies"),
       contactSection(),
@@ -371,7 +368,7 @@ export function getLegalPages(options: LegalOptions = {}): LegalPage[] {
   const key = `${variant.newsletter}/${variant.web3forms}`;
   let pages = cache.get(key);
   if (!pages) {
-    pages = [privacyPolicy(variant), termsAndConditions(), disclaimer(), cookiePolicy(variant)];
+    pages = [privacyPolicy(variant), termsAndConditions(), disclaimer(), cookiePolicy()];
     cache.set(key, pages);
   }
   return [...pages];

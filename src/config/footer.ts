@@ -23,7 +23,7 @@ export interface FooterContent {
     readonly submitLabel: string;
     readonly href: string;
   };
-  /** Used instead of `cta` only when VITE_NEWSLETTER_ENDPOINT is configured. */
+  /** Used instead of `cta` only when NEWSLETTER_ENDPOINT is configured on the server. */
   readonly newsletter: {
     readonly heading: string;
     readonly description: string;

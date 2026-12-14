@@ -3,9 +3,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { vexoraDevApi } from "./server/dev-plugin.ts";
 
-// `vexoraDevApi` mounts the same POST /api/contact handler that `npm start` uses (plus sitemap.xml, robots.txt and a mock
-// /api/newsletter), so the real submit path works in `npm run dev` without running a second process.
+// `envDir: false` keeps all .env files strictly on the server side so Vite never injects env secrets into client bundles.
+// `vexoraDevApi` loads server/.env* inside Node only and mounts /api/contact, /api/newsletter, sitemap.xml and robots.txt.
 export default defineConfig({
+  envDir: false,
   plugins: [react(), tailwindcss(), vexoraDevApi()],
   build: { target: "es2022", chunkSizeWarningLimit: 600 },
   test: {

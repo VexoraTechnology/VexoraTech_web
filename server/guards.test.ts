@@ -47,18 +47,17 @@ describe("the legal pages stay true to the code", () => {
     }
   });
 
-  it("only sends data to its own server, apart from the newsletter address the owner configures and Web3Forms", () => {
+  it("only sends data to its own server", () => {
     for (const { file, text } of shipped) {
       assert.doesNotMatch(text, /\bfetch\(\s*["'`]https?:/, `${file}: fetch to another site`);
       assert.doesNotMatch(text, /\bnew\s+(XMLHttpRequest|WebSocket|EventSource)\b|navigator\.sendBeacon/, `${file}: other network call`);
     }
   });
 
-  // The Privacy Policy names every outside service that receives visitor details. Web3Forms is the only one in the code, and only
-  // when the owner has set an access key. Any other web address in the shipped code has to be listed here on purpose.
+  // The Privacy Policy names every outside service that receives visitor details. Any web address in the shipped code has to
+  // be listed here on purpose (none are third-party APIs).
   it("mentions no web address other than the ones it is known to need", () => {
     const allowed: Readonly<Record<string, readonly string[]>> = {
-      "api.web3forms.com": ["src/lib/web3forms.ts"], // the email request, see the privacy policy
       "github.com": ["src/config/company.ts"], // plain links to the developer's profile
       "linkedin.com": ["src/config/company.ts"], // plain links to the developer's profile
       "www.w3.org": ["src/index.css"], // the SVG namespace inside an inline image, not a request
@@ -73,15 +72,12 @@ describe("the legal pages stay true to the code", () => {
     }
   });
 
-  it("keeps the Web3Forms request inside its own module, and calls it only from the contact form", () => {
+  it("keeps all API keys, env variables and external email/newsletter endpoints strictly on the server", () => {
     for (const { file, text } of shipped) {
       const code = withoutComments(text);
-      if (file !== "src/lib/web3forms.ts") {
-        assert.doesNotMatch(code, /\bWEB3FORMS_(ENDPOINT|ORIGIN)\b/, `${file}: uses the Web3Forms address directly`);
-      }
-      if (!["src/lib/web3forms.ts", "src/components/forms/ContactForm.tsx"].includes(file)) {
-        assert.doesNotMatch(code, /\bsendInquiryEmail\b/, `${file}: sends inquiry details to Web3Forms`);
-      }
+      assert.doesNotMatch(code, /\bimport\.meta\.env\.VITE_/, `${file}: reads client-exposed VITE_ env variable`);
+      assert.doesNotMatch(code, /\b(WEB3FORMS_ACCESS_KEY|RESEND_API_KEY|NEWSLETTER_ENDPOINT|WEB3FORMS_ENDPOINT)\b/, `${file}: references server-only env or endpoint`);
+      assert.doesNotMatch(code, /api\.web3forms\.com|api\.resend\.com/, `${file}: references external mail provider endpoint`);
     }
   });
 

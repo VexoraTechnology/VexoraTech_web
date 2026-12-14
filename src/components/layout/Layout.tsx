@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useCursorEffects } from "../../hooks/useCursorEffects";
 import { useSeo } from "../../hooks/useSeo";
-import { newsletterHandlerFromEnv } from "../../lib/subscribe";
+import { getNewsletterHandler } from "../../lib/subscribe";
 import Footer, { type FooterLinkComponent } from "../Footer";
 import Navbar from "./Navbar";
 import PageLoader from "./PageLoader";
@@ -58,7 +58,7 @@ export default function Layout() {
       </main>
       <Footer
         LinkComponent={RouterFooterLink}
-        onSubscribe={newsletterHandlerFromEnv}
+        onSubscribe={getNewsletterHandler()}
         onStartProject={(email) => navigate("/contact", { state: { email } })}
       />
       <div aria-live="polite" role="status" className="sr-only">

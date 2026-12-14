@@ -1,25 +1,32 @@
 // Reads and checks the server's settings once at startup, so a typo fails early with a clear message instead of showing up later
-// as odd behavior. Every value comes from the environment (see .env.example); nothing secret is ever written into the browser bundle.
+// as odd behavior. Every value comes from the environment or server/.env* files; nothing secret is ever written into the browser bundle.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { isValidEmail } from "../src/lib/footer-utils.ts";
-import { WEB3FORMS_ORIGIN, parseAccessKey } from "../src/lib/web3forms.ts";
+import { parseAccessKey } from "./web3forms.ts";
 
-/** The files Vite reads for a production build, most important first. */
-const ENV_FILES = [".env.production.local", ".env.production", ".env.local", ".env"] as const;
+/** The files loaded for a production run, most specific first. */
+const PRODUCTION_ENV_FILES = [".env.production.local", ".env.production", ".env.local", ".env"] as const;
+/** The files loaded during local development (`npm run dev`), most specific first. */
+const DEVELOPMENT_ENV_FILES = [".env.development.local", ".env.development", ".env.local", ".env"] as const;
+
+export type EnvMode = "production" | "development";
 
 /**
- * Copies settings from the project's .env files into `target` (the process environment by default), so `npm start` sees the same
- * values that `npm run build` did. That matters for VITE_WEB3FORMS_ACCESS_KEY: the build puts the key into the page, and the server
- * has to know about it too, or its Content-Security-Policy would stop the browser from reaching Web3Forms.
+ * Copies settings from the server/.env* files into `target` (the process environment by default).
  *
  * Anything that is already set wins, so a host's own settings beat the files, and a more specific file beats a general one. A missing
  * file is normal. Returns the names it added (never the values).
  */
-export function loadEnvFiles(directory: string, target: Record<string, string | undefined> = process.env): string[] {
+export function loadEnvFiles(
+  directory: string,
+  target: Record<string, string | undefined> = process.env,
+  mode: EnvMode = "production",
+): string[] {
+  const files = mode === "development" ? DEVELOPMENT_ENV_FILES : PRODUCTION_ENV_FILES;
   const added: string[] = [];
-  for (const file of ENV_FILES) {
+  for (const file of files) {
     const path = join(directory, file);
     if (!existsSync(path)) continue;
     for (const [name, value] of Object.entries(parseEnv(readFileSync(path, "utf8")))) {
@@ -41,15 +48,11 @@ export interface ServerEnv {
   readonly resendApiKey: string;
   readonly contactToEmail: string;
   readonly contactFromEmail: string;
+  readonly web3formsAccessKey: string;
   readonly rateLimit: number;
   readonly rateWindowMs: number;
-  /** Origin of an external newsletter endpoint, so the page's Content-Security-Policy allows the footer form to reach it. */
-  readonly newsletterOrigin: string;
-  /**
-   * The Web3Forms API origin when VITE_WEB3FORMS_ACCESS_KEY is set, so the Content-Security-Policy lets the browser send the email
-   * request. The key itself is only used by the browser build and is deliberately not kept here.
-   */
-  readonly web3formsOrigin: string;
+  /** Server-side newsletter destination ("/api/newsletter" for the dev mock or an external http(s) endpoint). */
+  readonly newsletterEndpoint: string;
 }
 
 type Source = Readonly<Record<string, string | undefined>>;
@@ -77,6 +80,22 @@ function origin(raw: string | undefined, name: string): string {
   return url.origin;
 }
 
+function parseNewsletterEndpoint(raw: string | undefined): string {
+  const value = raw?.trim() ?? "";
+  if (!value) return "";
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("NEWSLETTER_ENDPOINT must be /api/newsletter or a full address such as https://example.com/subscribe.");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error("NEWSLETTER_ENDPOINT must start with https://, http://, or /.");
+  }
+  return url.href;
+}
+
 function proxyHops(raw: string | undefined): number {
   const value = raw?.trim().toLowerCase() ?? "";
   if (value === "" || value === "false" || value === "0") return 0;
@@ -98,17 +117,14 @@ export function readEnv(source: Source = process.env): ServerEnv {
   if (contactToEmail && !isValidEmail(contactToEmail)) throw new Error("CONTACT_TO_EMAIL is not a valid email address.");
   if (contactFromEmail && !isValidEmail(contactFromEmail)) throw new Error("CONTACT_FROM_EMAIL is not a valid email address.");
 
-  const web3formsKey = source.VITE_WEB3FORMS_ACCESS_KEY?.trim() ?? "";
-  if (web3formsKey && !parseAccessKey(web3formsKey)) {
-    throw new Error("VITE_WEB3FORMS_ACCESS_KEY is not a Web3Forms access key. It should be letters and digits in groups of 8-4-4-4-12, copied from your Web3Forms dashboard.");
+  const rawWeb3FormsKey = source.WEB3FORMS_ACCESS_KEY?.trim() ?? "";
+  const web3formsAccessKey = parseAccessKey(rawWeb3FormsKey);
+  if (rawWeb3FormsKey && !web3formsAccessKey) {
+    throw new Error("WEB3FORMS_ACCESS_KEY is not a Web3Forms access key. It should be letters and digits in groups of 8-4-4-4-12, copied from your Web3Forms dashboard.");
   }
-  if (web3formsKey && mailSettings === 3) {
-    throw new Error("Use either Resend (RESEND_API_KEY and the two addresses) or Web3Forms (VITE_WEB3FORMS_ACCESS_KEY) for email notifications, not both, or every inquiry would be emailed twice.");
+  if (web3formsAccessKey && mailSettings === 3) {
+    throw new Error("Use either Resend (RESEND_API_KEY and the two addresses) or Web3Forms (WEB3FORMS_ACCESS_KEY) for email notifications, not both, or every inquiry would be emailed twice.");
   }
-
-  let newsletterOrigin = "";
-  const endpoint = source.VITE_NEWSLETTER_ENDPOINT?.trim() ?? "";
-  if (/^https?:\/\//i.test(endpoint)) newsletterOrigin = origin(endpoint, "VITE_NEWSLETTER_ENDPOINT");
 
   return {
     port: whole(source, "PORT", 3000, 1, 65535),
@@ -118,13 +134,21 @@ export function readEnv(source: Source = process.env): ServerEnv {
     resendApiKey,
     contactToEmail,
     contactFromEmail,
+    web3formsAccessKey,
     rateLimit: whole(source, "CONTACT_RATE_LIMIT", 5, 1, 1000),
     rateWindowMs: whole(source, "CONTACT_RATE_WINDOW_MS", 900_000, 1000, 86_400_000),
-    newsletterOrigin,
-    web3formsOrigin: web3formsKey ? WEB3FORMS_ORIGIN : "",
+    newsletterEndpoint: parseNewsletterEndpoint(source.NEWSLETTER_ENDPOINT),
   };
 }
 
 export function isMailConfigured(env: ServerEnv): boolean {
   return Boolean(env.resendApiKey && env.contactToEmail && env.contactFromEmail);
+}
+
+export function isWeb3FormsConfigured(env: ServerEnv): boolean {
+  return Boolean(env.web3formsAccessKey);
+}
+
+export function isNewsletterConfigured(env: ServerEnv): boolean {
+  return Boolean(env.newsletterEndpoint);
 }

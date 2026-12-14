@@ -1,5 +1,5 @@
 // Production server: `npm run build` first, then `npm start`. One dependency-free Node process that serves the built site from
-// dist/, answers POST /api/contact, writes per-page SEO tags into the HTML, and sends the sitemap, robots.txt and security headers.
+// dist/, answers POST /api/contact and POST /api/newsletter, writes per-page SEO tags into the HTML, and sends security headers.
 import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
@@ -12,11 +12,12 @@ import { isKnownPath } from "../src/lib/routes.ts";
 import { resolveSiteUrl } from "../src/lib/seo.ts";
 import { handleContact } from "./contact.ts";
 import { openInquiryStore, type InquiryStore } from "./db.ts";
-import { isMailConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
+import { isMailConfigured, isNewsletterConfigured, isWeb3FormsConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
 import { isSecureRequest, requestOrigin, securityHeaders, sendJson } from "./http.ts";
-import { createResendSender, type MailSender } from "./mail.ts";
+import { createMailSender, type MailSender } from "./mail.ts";
+import { handleNewsletter } from "./newsletter.ts";
 import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
-import { injectSeo, renderRobots, renderSitemap, SEO_START } from "./seo.ts";
+import { injectRuntimeFeatures, injectSeo, renderRobots, renderSitemap, SEO_START } from "./seo.ts";
 
 const gzipAsync = promisify(gzip);
 
@@ -49,6 +50,8 @@ export interface AppOptions {
   readonly store: InquiryStore;
   readonly limiter: RateLimiter;
   readonly mail: MailSender;
+  readonly newsletterLimiter?: RateLimiter;
+  readonly newsletterFetch?: typeof fetch;
   readonly now?: () => number;
 }
 
@@ -68,10 +71,11 @@ function resolveFile(distDir: string, pathname: string): string | null {
 }
 
 export function createApp(options: AppOptions): { readonly listener: RequestListener } {
-  const { env, distDir, store, limiter, mail, now } = options;
+  const { env, distDir, store, limiter, mail, newsletterFetch, now } = options;
+  const newsletterLimiter = options.newsletterLimiter ?? createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs, ...(now ? { now } : {}) });
   const root = resolve(distDir);
   const indexFile = join(root, "index.html");
-  const connectOrigins = [env.newsletterOrigin, env.web3formsOrigin].filter(Boolean);
+  const features = { newsletter: isNewsletterConfigured(env), web3forms: isWeb3FormsConfigured(env) };
 
   let html: { mtimeMs: number; text: string } | undefined;
   const loadHtml = async (): Promise<string | null> => {
@@ -152,6 +156,10 @@ export function createApp(options: AppOptions): { readonly listener: RequestList
       await handleContact(req, res, { env, store, limiter, mail, ...(now ? { now } : {}) });
       return;
     }
+    if (pathname === "/api/newsletter") {
+      await handleNewsletter(req, res, { env, limiter: newsletterLimiter, ...(newsletterFetch ? { fetchImpl: newsletterFetch } : {}) });
+      return;
+    }
     if (pathname === "/api/health") {
       sendJson(res, 200, { ok: true });
       return;
@@ -195,12 +203,13 @@ export function createApp(options: AppOptions): { readonly listener: RequestList
       return;
     }
     // Known pages answer 200; anything else gets the app's own 404 page, with a real 404 status so search engines drop it.
-    sendText(req, res, isKnownPath(pathname) ? 200 : 404, TYPES[".html"] ?? "text/html", injectSeo(shell, pathname, siteUrlFor(req)), "no-cache");
+    const pageHtml = injectRuntimeFeatures(injectSeo(shell, pathname, siteUrlFor(req)), features);
+    sendText(req, res, isKnownPath(pathname) ? 200 : 404, TYPES[".html"] ?? "text/html", pageHtml, "no-cache");
   };
 
   const listener: RequestListener = (req, res) => {
     for (const [name, value] of Object.entries(
-      securityHeaders({ secure: isSecureRequest(req, env.trustedProxyHops), connectOrigins }),
+      securityHeaders({ secure: isSecureRequest(req, env.trustedProxyHops), connectOrigins: [] }),
     )) {
       res.setHeader(name, value);
     }
@@ -216,7 +225,8 @@ export function createApp(options: AppOptions): { readonly listener: RequestList
   return { listener };
 }
 
-const projectRoot = resolve(import.meta.dirname, "..");
+const serverDir = import.meta.dirname;
+const projectRoot = resolve(serverDir, "..");
 
 export function start(env: ServerEnv = readEnv()): Server {
   const distDir = join(projectRoot, "dist");
@@ -234,7 +244,7 @@ export function start(env: ServerEnv = readEnv()): Server {
     distDir,
     store,
     limiter: createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs }),
-    mail: createResendSender(),
+    mail: createMailSender(),
   });
 
   const server = createServer(app.listener);
@@ -243,7 +253,11 @@ export function start(env: ServerEnv = readEnv()): Server {
   server.keepAliveTimeout = 5_000;
   server.listen(env.port, () => {
     console.log(`Vexora Technology is running on port ${env.port}.`);
-    const notifications = isMailConfigured(env) ? "on, sent by this server through Resend" : env.web3formsOrigin ? "on, sent by the visitor's browser through Web3Forms" : "off";
+    const notifications = isMailConfigured(env)
+      ? "on, sent by this server through Resend"
+      : isWeb3FormsConfigured(env)
+        ? "on, sent by this server through Web3Forms"
+        : "off";
     console.log(`Inquiries are stored in ${dbFile}. Email notifications: ${notifications}.`);
     if (!env.siteUrl && !company.website) console.log("SITE_URL is not set: canonical links and the sitemap use each request's own host.");
   });
@@ -262,8 +276,8 @@ export function start(env: ServerEnv = readEnv()): Server {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    const fromFiles = loadEnvFiles(projectRoot);
-    if (fromFiles.length > 0) console.log(`Settings read from the .env files in the project folder: ${fromFiles.join(", ")}.`);
+    const fromFiles = loadEnvFiles(serverDir);
+    if (fromFiles.length > 0) console.log(`Settings read from server/.env files: ${fromFiles.join(", ")}.`);
     start();
   } catch (error) {
     console.error(error instanceof Error ? error.message : "The server could not start.");
