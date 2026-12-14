@@ -1,11 +1,9 @@
 export interface RuntimeFeatures {
   readonly newsletter: boolean;
-  readonly web3forms: boolean;
 }
 
 const DEFAULT_FEATURES: RuntimeFeatures = {
   newsletter: false,
-  web3forms: false,
 };
 
 /**
@@ -19,6 +17,5 @@ export function getRuntimeFeatures(): RuntimeFeatures {
   const params = new URLSearchParams(content);
   return {
     newsletter: params.get("newsletter") === "1",
-    web3forms: params.get("web3forms") === "1",
   };
 }

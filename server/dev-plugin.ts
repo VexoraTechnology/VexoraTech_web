@@ -1,14 +1,14 @@
 // Development only: mounts the real POST /api/contact and POST /api/newsletter handlers (plus sitemap.xml and robots.txt)
 // inside `npm run dev`, loading server/.env* files strictly on the server side. The production server is server/index.ts.
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { company } from "../src/config/company.ts";
 import { resolveSiteUrl } from "../src/lib/seo.ts";
 import { handleContact } from "./contact.ts";
 import { openInquiryStore, type InquiryStore } from "./db.ts";
-import { isNewsletterConfigured, isWeb3FormsConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
+import { isNewsletterConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
 import { requestOrigin, sendJson } from "./http.ts";
-import { createMailSender } from "./mail.ts";
+import { createResendSender, mailModeSummary } from "./mail.ts";
 import { handleNewsletter } from "./newsletter.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { injectRuntimeFeatures, injectSeo, renderRobots, renderSitemap } from "./seo.ts";
@@ -33,24 +33,60 @@ export function vexoraDevApi(): Plugin {
       if (!devEnv) return withSeo;
       return injectRuntimeFeatures(withSeo, {
         newsletter: isNewsletterConfigured(devEnv),
-        web3forms: isWeb3FormsConfigured(devEnv),
       });
     },
 
     configureServer(server) {
-      const source: Record<string, string | undefined> = { ...process.env };
-      loadEnvFiles(resolve(root, "server"), source, mode === "development" ? "development" : "production");
-      source.CONTACT_DB_PATH ||= "data/dev-inquiries.sqlite";
-      const env = readEnv(source);
+      if (mode === "test") return;
+      const serverDir = resolve(root, "server");
+      const loadDevEnv = (): ServerEnv => {
+        const source: Record<string, string | undefined> = { ...process.env };
+        loadEnvFiles(serverDir, source, mode === "development" ? "development" : "production");
+        source.CONTACT_DB_PATH ||= "data/dev-inquiries.sqlite";
+        return readEnv(source);
+      };
+
+      let env = loadDevEnv();
       devEnv = env;
-      const limiter = createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs });
-      const newsletterLimiter = createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs });
-      const mail = createMailSender();
+      let limiter = createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs });
+      let newsletterLimiter = createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs });
+      const mail = createResendSender();
+      console.log(`[vexora-dev-api] Email notifications: ${mailModeSummary(env)}.`);
 
       // The database file is created on the first inquiry, not when the dev server starts.
       let store: InquiryStore | undefined;
-      const getStore = (): InquiryStore => (store ??= openInquiryStore(resolve(root, env.dbPath)));
+      let storePath = resolve(root, env.dbPath);
+      const getStore = (): InquiryStore => {
+        const target = resolve(root, env.dbPath);
+        if (store && storePath !== target) {
+          store.close();
+          store = undefined;
+        }
+        storePath = target;
+        return (store ??= openInquiryStore(target));
+      };
       server.httpServer?.once("close", () => store?.close());
+
+      // Watch server/.env* files so saving Resend credentials in server/.env applies immediately without a manual restart.
+      server.watcher.add(serverDir);
+      const onEnvChange = (changedPath: string) => {
+        if (!basename(changedPath).startsWith(".env")) return;
+        try {
+          const next = loadDevEnv();
+          if (next.rateLimit !== env.rateLimit || next.rateWindowMs !== env.rateWindowMs) {
+            limiter = createRateLimiter({ limit: next.rateLimit, windowMs: next.rateWindowMs });
+            newsletterLimiter = createRateLimiter({ limit: next.rateLimit, windowMs: next.rateWindowMs });
+          }
+          env = next;
+          devEnv = next;
+          console.log(`[vexora-dev-api] Reloaded server/.env*. Email notifications: ${mailModeSummary(env)}.`);
+        } catch (error) {
+          console.error(`[vexora-dev-api] ${error instanceof Error ? error.message : "Invalid server/.env configuration."}`);
+        }
+      };
+      server.watcher.on("change", onEnvChange);
+      server.watcher.on("add", onEnvChange);
+      server.watcher.on("unlink", onEnvChange);
 
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? "/").split("?")[0];

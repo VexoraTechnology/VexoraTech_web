@@ -1,10 +1,9 @@
-// Optional email notifications sent strictly from the server through Resend or Web3Forms (plain text, no tracking).
+// Optional email notifications sent strictly from the server through the Resend HTTP API (plain text, no tracking).
 // The inquiry is already saved in SQLite before this runs, so a mail outage can never lose one. Message contents and keys are never logged.
 import { getService } from "../src/config/services.ts";
 import type { ContactInput } from "../src/lib/validation.ts";
 import type { MailStatus } from "./db.ts";
-import { isMailConfigured, isWeb3FormsConfigured, type ServerEnv } from "./env.ts";
-import { WEB3FORMS_ENDPOINT, buildWeb3FormsEmail } from "./web3forms.ts";
+import { isMailConfigured, type ServerEnv } from "./env.ts";
 
 export type MailSender = (env: ServerEnv, inquiry: ContactInput) => Promise<MailStatus>;
 
@@ -31,62 +30,40 @@ export function buildInquiryEmail(inquiry: ContactInput): { subject: string; tex
   return { subject: `New inquiry from ${inquiry.fullName}: ${service}`, text };
 }
 
-async function postMailJson(
-  fetchImpl: typeof fetch,
-  url: string,
-  headers: Record<string, string>,
-  payload: unknown,
-): Promise<MailStatus> {
-  try {
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...headers },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      console.error(`contact: email provider answered ${response.status}`);
-      return "failed";
-    }
-    return "sent";
-  } catch {
-    console.error("contact: email provider could not be reached");
-    return "failed";
-  }
+export function mailModeSummary(env: ServerEnv): string {
+  return isMailConfigured(env) ? "on, sent by this server through Resend" : "off";
 }
 
 export function createResendSender(fetchImpl: typeof fetch = fetch): MailSender {
   return async (env, inquiry) => {
     if (!isMailConfigured(env)) return "not-configured";
     const { subject, text } = buildInquiryEmail(inquiry);
-    return postMailJson(
-      fetchImpl,
-      RESEND_ENDPOINT,
-      { Authorization: `Bearer ${env.resendApiKey}` },
-      { from: env.contactFromEmail, to: [env.contactToEmail], reply_to: inquiry.email, subject, text },
-    );
-  };
-}
-
-export function createWeb3FormsSender(fetchImpl: typeof fetch = fetch): MailSender {
-  return async (env, inquiry) => {
-    if (!isWeb3FormsConfigured(env)) return "not-configured";
-    const serviceTitle = getService(inquiry.serviceRequired)?.title ?? inquiry.serviceRequired;
-    return postMailJson(
-      fetchImpl,
-      WEB3FORMS_ENDPOINT,
-      {},
-      buildWeb3FormsEmail(inquiry, serviceTitle, env.web3formsAccessKey),
-    );
-  };
-}
-
-export function createMailSender(fetchImpl: typeof fetch = fetch): MailSender {
-  const sendResend = createResendSender(fetchImpl);
-  const sendWeb3Forms = createWeb3FormsSender(fetchImpl);
-  return async (env, inquiry) => {
-    if (isMailConfigured(env)) return sendResend(env, inquiry);
-    if (isWeb3FormsConfigured(env)) return sendWeb3Forms(env, inquiry);
-    return "not-configured";
+    try {
+      const response = await fetchImpl(RESEND_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.resendApiKey}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "User-Agent": "vexora-technology-website/1.0",
+        },
+        body: JSON.stringify({
+          from: env.contactFromEmail,
+          to: [env.contactToEmail],
+          reply_to: inquiry.email,
+          subject,
+          text,
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        console.error(`contact: email provider answered ${response.status}`);
+        return "failed";
+      }
+      return "sent";
+    } catch {
+      console.error("contact: email provider could not be reached");
+      return "failed";
+    }
   };
 }

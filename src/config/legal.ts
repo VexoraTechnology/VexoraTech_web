@@ -4,8 +4,7 @@
 //   - the only data collected is what a visitor types into the inquiry form, stored in the site's own database;
 //   - no cookies, local storage, analytics, advertising, accounts, or third-party scripts, fonts or embeds;
 //   - the server briefly remembers an address in memory to rate-limit the form, and writes it nowhere;
-//   - an optional email notification goes out from the server through either Resend or Web3Forms
-//     (the two are never both on, so each page names only the one in use).
+//   - an optional email notification goes out from the server through Resend.
 // If you change any of that (add analytics, accounts, a CRM, a newsletter service, cookies), update these pages in the same change.
 //
 // They also state no certification, no compliance status and no retention period that nobody has verified.
@@ -59,11 +58,6 @@ export interface LegalOptions {
    * only carries the typed address to the contact form, and the privacy policy says exactly that.
    */
   readonly newsletter?: boolean;
-  /**
-   * True when the server emails each saved inquiry through Web3Forms (WEB3FORMS_ACCESS_KEY is set on the server). Without it, the
-   * privacy policy describes the optional server-side email through Resend instead.
-   */
-  readonly web3forms?: boolean;
 }
 
 const brand = company.name;
@@ -105,16 +99,14 @@ const CHANGES_TO_POLICY = (what: string): LegalSection =>
 // Privacy Policy
 // ---------------------------------------------------------------------------------------------------------------------------
 
-function privacyPolicy({ newsletter = false, web3forms = false }: LegalOptions): LegalPage {
+function privacyPolicy({ newsletter = false }: LegalOptions): LegalPage {
   const footerEmail = newsletter
     ? "If you use the email sign-up in the page footer, we receive the address you enter and nothing else."
     : "The email box in the page footer does not send anything by itself. It carries the address you typed over to the contact form so you do not have to type it again, and nothing is stored or sent until you submit that form.";
 
   const sharing = [
     "Hosting: the website and the database that holds inquiries run on a server supplied by our hosting provider.",
-    web3forms
-      ? "Email delivery: when notifications are switched on, each inquiry is also sent to our inbox through Web3Forms (web3forms.com), a form-to-email service, which receives what you typed into the form and handles it under its own privacy policy."
-      : "Email delivery: when notifications are switched on, each inquiry is also sent to our inbox through Resend, an email delivery service, which handles the message under its own privacy policy.",
+    "Email delivery: when notifications are switched on, each inquiry is also sent to our inbox through Resend, an email delivery service, which handles the message under its own privacy policy.",
     ...(newsletter
       ? ["Newsletter sign-up: addresses entered in the footer sign-up are passed to the email service we use to manage the newsletter."]
       : []),
@@ -143,9 +135,6 @@ function privacyPolicy({ newsletter = false, web3forms = false }: LegalOptions):
         closing: [
           "We also record the date and time we received your inquiry. We do not store your IP address or browser details with it.",
           "To slow down spam and repeated submissions, the website’s server briefly remembers the network (IP) address behind recent inquiries. That record is held in the server’s memory only. It is never written to the database or to a file, and it is forgotten after a short time and whenever the server restarts.",
-          ...(web3forms
-            ? ["The same details are also passed to Web3Forms so that it can email them to us. See “Data sharing and third-party services” below."]
-            : []),
           "The website sets no cookies and uses no analytics or tracking tools. Like any website, the servers and network services that deliver it can see technical details of a visit, such as your IP address and browser type, and our hosting provider may keep its own logs under its own policies. The website does not use that information to identify you and does not store it with your inquiry.",
           footerEmail,
         ],
@@ -177,9 +166,7 @@ function privacyPolicy({ newsletter = false, web3forms = false }: LegalOptions):
       section("Data retention", [
         "We keep an inquiry for as long as we need it to reply to you, to do any work that follows, and to keep a record of that correspondence. We have not set a fixed deletion date.",
         "If you ask us to delete your inquiry, we will, unless the law requires us to keep it. The address held in memory for spam limiting is forgotten after a short time and whenever the server restarts.",
-        web3forms
-          ? "Each inquiry is also emailed to us through Web3Forms, which keeps its own copy for as long as its own policy says; we do not control that period. We delete the copy in our inbox when we delete an inquiry."
-          : "If email notifications are switched on, a copy of each inquiry also sits in the inbox that receives them, and we delete it there when we delete an inquiry.",
+        "If email notifications are switched on, a copy of each inquiry also sits in the inbox that receives them, and we delete it there when we delete an inquiry.",
       ]),
       section("User rights", ["You can ask us at any time to:"], {
         items: ["tell you whether we hold an inquiry from you, and what it says;", "correct anything in it that is wrong;", "delete it."],
@@ -362,13 +349,13 @@ function cookiePolicy(): LegalPage {
 
 const cache = new Map<string, readonly LegalPage[]>();
 
-/** All four pages. The text depends on the newsletter and Web3Forms settings, so each variant is built once and reused. */
+/** All four pages. The text depends on the newsletter setting, so each variant is built once and reused. */
 export function getLegalPages(options: LegalOptions = {}): LegalPage[] {
-  const variant = { newsletter: options.newsletter === true, web3forms: options.web3forms === true };
-  const key = `${variant.newsletter}/${variant.web3forms}`;
+  const newsletter = options.newsletter === true;
+  const key = String(newsletter);
   let pages = cache.get(key);
   if (!pages) {
-    pages = [privacyPolicy(variant), termsAndConditions(), disclaimer(), cookiePolicy()];
+    pages = [privacyPolicy({ newsletter }), termsAndConditions(), disclaimer(), cookiePolicy()];
     cache.set(key, pages);
   }
   return [...pages];

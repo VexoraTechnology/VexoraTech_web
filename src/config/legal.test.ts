@@ -177,63 +177,21 @@ describe("the privacy policy and the footer's email box", () => {
   });
 });
 
-// Every combination of the two optional services the owner can switch on.
-const VARIANTS = [
-  { newsletter: false, web3forms: false },
-  { newsletter: true, web3forms: false },
-  { newsletter: false, web3forms: true },
-  { newsletter: true, web3forms: true },
-] as const;
+const VARIANTS = [{ newsletter: false }, { newsletter: true }] as const;
 
 function sectionText(page: LegalPage | undefined, heading: string): string {
   const found = page?.sections.find((section) => section.heading === heading);
   return [...(found?.paragraphs ?? []), ...(found?.items ?? []), ...(found?.closing ?? [])].join("\n");
 }
 
-describe("the legal pages and Web3Forms email delivery", () => {
-  const withWeb3forms = (slug: string): LegalPage | undefined => getLegalPage(slug, { web3forms: true });
-  const withoutWeb3forms = (slug: string): LegalPage | undefined => getLegalPage(slug);
-
-  it("do not mention Web3Forms unless it is switched on", () => {
-    for (const newsletter of [false, true]) {
-      for (const page of getLegalPages({ newsletter })) expect(allText(page).join("\n")).not.toMatch(/web3forms/i);
+describe("the legal pages and Resend email delivery", () => {
+  it("describe server-side email through Resend and never mention Web3Forms", () => {
+    for (const variant of VARIANTS) {
+      for (const page of getLegalPages(variant)) expect(allText(page).join("\n")).not.toMatch(/web3forms/i);
     }
-  });
-
-  it("name Web3Forms as a service that receives inquiries, in the Privacy Policy, when it is on", () => {
-    const sharing = sectionText(withWeb3forms("privacy-policy"), "Data sharing and third-party services");
-    expect(sharing).toContain("Web3Forms");
-    expect(sharing).toContain("sent to our inbox through Web3Forms");
-    expect(sharing).toContain("receives what you typed into the form");
-    expect(sharing).toContain("its own privacy policy");
-    expect(sharing).not.toContain("your browser");
-    expect(sharing).not.toContain("IP address");
-    // Only one email service is described, so the page never claims Resend sends the email as well.
-    expect(sharing).not.toContain("Resend");
-
-    expect(sectionText(withWeb3forms("privacy-policy"), "Information we collect")).toContain("also passed to Web3Forms");
-    expect(sectionText(withWeb3forms("privacy-policy"), "Data retention")).toContain("Web3Forms, which keeps its own copy");
-  });
-
-  it("keep describing the server-side email as before when Web3Forms is off", () => {
-    const sharing = sectionText(withoutWeb3forms("privacy-policy"), "Data sharing and third-party services");
+    const sharing = sectionText(getLegalPage("privacy-policy"), "Data sharing and third-party services");
     expect(sharing).toContain("through Resend");
-    expect(sectionText(withoutWeb3forms("privacy-policy"), "Data retention")).toContain("If email notifications are switched on");
-  });
-
-  it("keep the cookie page free of third-party Web3Forms requests because delivery stays on the server", () => {
-    const cookie = withWeb3forms("cookie-policy");
-    expect(cookie).toEqual(withoutWeb3forms("cookie-policy"));
-    expect(allText(cookie!).join("\n")).not.toMatch(/web3forms/i);
-    expect(cookie?.summary).toContain("sets no cookies");
-    const types = cookie?.sections.find((section) => section.heading === "Types of cookies used");
-    expect(types?.items).toEqual(["Essential cookies: none.", "Analytics cookies: none.", "Preference cookies: none.", "Third-party cookies: none."]);
-  });
-
-  it("leave the Terms and the Disclaimer alone", () => {
-    for (const slug of ["terms-and-conditions", "disclaimer"] as const) {
-      expect(withWeb3forms(slug)).toEqual(withoutWeb3forms(slug));
-    }
+    expect(sectionText(getLegalPage("privacy-policy"), "Data retention")).toContain("If email notifications are switched on");
   });
 
   it("keep the same sections, in the same order, whichever services are on", () => {
@@ -274,10 +232,10 @@ describe("the legal pages and Web3Forms email delivery", () => {
   });
 
   it("are built once per combination and handed out as separate lists", () => {
-    const first = getLegalPages({ web3forms: true });
-    const second = getLegalPages({ web3forms: true });
+    const first = getLegalPages({ newsletter: true });
+    const second = getLegalPages({ newsletter: true });
     expect(first).not.toBe(second);
     expect(first[0]).toBe(second[0]);
-    expect(getLegalPages({ web3forms: true })[0]).not.toBe(getLegalPages()[0]);
+    expect(getLegalPages({ newsletter: true })[0]).not.toBe(getLegalPages()[0]);
   });
 });

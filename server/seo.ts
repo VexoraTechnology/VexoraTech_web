@@ -10,7 +10,6 @@ export const FEATURES_META_NAME = "vexora-features";
 
 export interface RuntimeFeatures {
   readonly newsletter: boolean;
-  readonly web3forms: boolean;
 }
 
 /** Replaces everything between the SEO markers in index.html with the tags for `pathname`. Without markers, the HTML is returned as is. */
@@ -26,7 +25,7 @@ export function injectSeo(html: string, pathname: string, siteUrl: string): stri
 export function injectRuntimeFeatures(html: string, features: RuntimeFeatures): string {
   const headClose = html.indexOf("</head>");
   if (headClose === -1) return html;
-  const value = `newsletter=${features.newsletter ? "1" : "0"}&web3forms=${features.web3forms ? "1" : "0"}`;
+  const value = `newsletter=${features.newsletter ? "1" : "0"}`;
   const tag = `<meta name="${FEATURES_META_NAME}" content="${escapeHtml(value)}" />`;
   return `${html.slice(0, headClose)}  ${tag}\n  ${html.slice(headClose)}`;
 }

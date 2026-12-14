@@ -4,7 +4,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { isValidEmail } from "../src/lib/footer-utils.ts";
-import { parseAccessKey } from "./web3forms.ts";
 
 /** The files loaded for a production run, most specific first. */
 const PRODUCTION_ENV_FILES = [".env.production.local", ".env.production", ".env.local", ".env"] as const;
@@ -48,7 +47,6 @@ export interface ServerEnv {
   readonly resendApiKey: string;
   readonly contactToEmail: string;
   readonly contactFromEmail: string;
-  readonly web3formsAccessKey: string;
   readonly rateLimit: number;
   readonly rateWindowMs: number;
   /** Server-side newsletter destination ("/api/newsletter" for the dev mock or an external http(s) endpoint). */
@@ -105,6 +103,12 @@ function proxyHops(raw: string | undefined): number {
   throw new Error("TRUST_PROXY must be false, true, or the number of proxies (1 to 5) in front of this server.");
 }
 
+function isValidFromAddress(value: string): boolean {
+  if (isValidEmail(value)) return true;
+  const match = /^[^<>]+<([^<>]+)>$/.exec(value);
+  return match ? isValidEmail((match[1] ?? "").trim()) : false;
+}
+
 export function readEnv(source: Source = process.env): ServerEnv {
   const resendApiKey = source.RESEND_API_KEY?.trim() ?? "";
   const contactToEmail = source.CONTACT_TO_EMAIL?.trim() ?? "";
@@ -115,16 +119,7 @@ export function readEnv(source: Source = process.env): ServerEnv {
     throw new Error("Set all of RESEND_API_KEY, CONTACT_TO_EMAIL and CONTACT_FROM_EMAIL to enable email notifications, or none of them.");
   }
   if (contactToEmail && !isValidEmail(contactToEmail)) throw new Error("CONTACT_TO_EMAIL is not a valid email address.");
-  if (contactFromEmail && !isValidEmail(contactFromEmail)) throw new Error("CONTACT_FROM_EMAIL is not a valid email address.");
-
-  const rawWeb3FormsKey = source.WEB3FORMS_ACCESS_KEY?.trim() ?? "";
-  const web3formsAccessKey = parseAccessKey(rawWeb3FormsKey);
-  if (rawWeb3FormsKey && !web3formsAccessKey) {
-    throw new Error("WEB3FORMS_ACCESS_KEY is not a Web3Forms access key. It should be letters and digits in groups of 8-4-4-4-12, copied from your Web3Forms dashboard.");
-  }
-  if (web3formsAccessKey && mailSettings === 3) {
-    throw new Error("Use either Resend (RESEND_API_KEY and the two addresses) or Web3Forms (WEB3FORMS_ACCESS_KEY) for email notifications, not both, or every inquiry would be emailed twice.");
-  }
+  if (contactFromEmail && !isValidFromAddress(contactFromEmail)) throw new Error("CONTACT_FROM_EMAIL is not a valid email address.");
 
   return {
     port: whole(source, "PORT", 3000, 1, 65535),
@@ -134,7 +129,6 @@ export function readEnv(source: Source = process.env): ServerEnv {
     resendApiKey,
     contactToEmail,
     contactFromEmail,
-    web3formsAccessKey,
     rateLimit: whole(source, "CONTACT_RATE_LIMIT", 5, 1, 1000),
     rateWindowMs: whole(source, "CONTACT_RATE_WINDOW_MS", 900_000, 1000, 86_400_000),
     newsletterEndpoint: parseNewsletterEndpoint(source.NEWSLETTER_ENDPOINT),
@@ -143,10 +137,6 @@ export function readEnv(source: Source = process.env): ServerEnv {
 
 export function isMailConfigured(env: ServerEnv): boolean {
   return Boolean(env.resendApiKey && env.contactToEmail && env.contactFromEmail);
-}
-
-export function isWeb3FormsConfigured(env: ServerEnv): boolean {
-  return Boolean(env.web3formsAccessKey);
 }
 
 export function isNewsletterConfigured(env: ServerEnv): boolean {

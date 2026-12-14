@@ -18,8 +18,8 @@ import { getSiteRoutes } from "../src/lib/routes.ts";
 import { OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../src/lib/seo.ts";
 import { contactMessages, type ContactInput } from "../src/lib/validation.ts";
 import { openInquiryStore, type InquiryStore } from "./db.ts";
-import { isMailConfigured, isNewsletterConfigured, isWeb3FormsConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
-import { buildInquiryEmail, createMailSender, createResendSender, createWeb3FormsSender, type MailSender } from "./mail.ts";
+import { isMailConfigured, isNewsletterConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
+import { buildInquiryEmail, createResendSender, type MailSender } from "./mail.ts";
 import { clientAddress, isSameOrigin, isSecureRequest, requestOrigin, securityHeaders } from "./http.ts";
 import { createApp } from "./index.ts";
 import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
@@ -281,7 +281,6 @@ describe("readEnv", () => {
       resendApiKey: "",
       contactToEmail: "",
       contactFromEmail: "",
-      web3formsAccessKey: "",
       rateLimit: 5,
       rateWindowMs: 900_000,
       newsletterEndpoint: "",
@@ -347,6 +346,7 @@ describe("readEnv", () => {
     assert.throws(() => readEnv({ RESEND_API_KEY: "re_123", CONTACT_TO_EMAIL: "owner@example.com" }), /CONTACT_FROM_EMAIL/);
     assert.throws(() => readEnv({ ...MAIL_ENV, CONTACT_TO_EMAIL: "not-an-address" }), /CONTACT_TO_EMAIL/);
     assert.throws(() => readEnv({ ...MAIL_ENV, CONTACT_FROM_EMAIL: "nope" }), /CONTACT_FROM_EMAIL/);
+    assert.equal(readEnv({ ...MAIL_ENV, CONTACT_FROM_EMAIL: "Vexora <inquiries@example.com>" }).contactFromEmail, "Vexora <inquiries@example.com>");
   });
 
   it("accepts a relative path or absolute http(s) URL for NEWSLETTER_ENDPOINT and rejects invalid values", () => {
@@ -356,52 +356,6 @@ describe("readEnv", () => {
     assert.throws(() => readEnv({ NEWSLETTER_ENDPOINT: "//evil.example/hook" }), /NEWSLETTER_ENDPOINT/);
     assert.throws(() => readEnv({ NEWSLETTER_ENDPOINT: "ftp://news.example.com" }), /NEWSLETTER_ENDPOINT/);
     assert.throws(() => readEnv({ NEWSLETTER_ENDPOINT: "not-a-url" }), /NEWSLETTER_ENDPOINT/);
-  });
-
-  describe("Web3Forms", () => {
-    // Made-up value in the shape of a real access key. It is not a working key.
-    const KEY = "11111111-2222-4333-8444-555555555555";
-
-    it("is off unless an access key is set", () => {
-      assert.equal(isWeb3FormsConfigured(readEnv({})), false);
-      assert.equal(isWeb3FormsConfigured(readEnv({ WEB3FORMS_ACCESS_KEY: "" })), false);
-      assert.equal(isWeb3FormsConfigured(readEnv({ WEB3FORMS_ACCESS_KEY: "   " })), false);
-    });
-
-    it("keeps the key on the server once set, without turning on Resend", () => {
-      const env = readEnv({ WEB3FORMS_ACCESS_KEY: KEY });
-      assert.equal(isWeb3FormsConfigured(env), true);
-      assert.equal(env.web3formsAccessKey, KEY);
-      assert.equal(isMailConfigured(env), false);
-    });
-
-    it("accepts the key with spaces or quotes around it, as it is easy to paste that way", () => {
-      assert.equal(readEnv({ WEB3FORMS_ACCESS_KEY: `  ${KEY}  ` }).web3formsAccessKey, KEY);
-      assert.equal(readEnv({ WEB3FORMS_ACCESS_KEY: `"${KEY}"` }).web3formsAccessKey, KEY);
-      assert.equal(readEnv({ WEB3FORMS_ACCESS_KEY: `'${KEY}'` }).web3formsAccessKey, KEY);
-    });
-
-    it("refuses a value that is not an access key, without echoing it back", () => {
-      const bad = ["not-a-key", "re_123456789", KEY.slice(1), `${KEY}0`, KEY.replace(/-/g, ""), "11111111-2222-4333-8444-55555555555g"];
-      for (const value of bad) {
-        assert.throws(
-          () => readEnv({ WEB3FORMS_ACCESS_KEY: value }),
-          (error: unknown) => {
-            assert.ok(error instanceof Error);
-            assert.match(error.message, /WEB3FORMS_ACCESS_KEY/);
-            assert.equal(error.message.includes(value), false, "a mistyped secret should not be printed into logs");
-            return true;
-          },
-          value,
-        );
-      }
-    });
-
-    it("refuses to run together with Resend, so no inquiry is emailed twice", () => {
-      assert.throws(() => readEnv({ ...MAIL_ENV, WEB3FORMS_ACCESS_KEY: KEY }), /either Resend .* or Web3Forms .* not both/);
-      // A half-filled Resend setup is still reported as that mistake first.
-      assert.throws(() => readEnv({ RESEND_API_KEY: "re_123", WEB3FORMS_ACCESS_KEY: KEY }), /CONTACT_TO_EMAIL/);
-    });
   });
 });
 
@@ -427,24 +381,24 @@ describe("loadEnvFiles", () => {
     const dir = projectWith({
       ".env": [
         "# Server values",
-        "WEB3FORMS_ACCESS_KEY=11111111-2222-4333-8444-555555555555",
+        "RESEND_API_KEY=re_test_12345",
         'SITE_URL="https://vexora.example"',
         "TRUST_PROXY='1'",
         "export PORT=8080",
-        "RESEND_API_KEY=",
+        "NEWSLETTER_ENDPOINT=",
         "",
       ].join("\n"),
     });
     const target: Record<string, string | undefined> = {};
     const added = loadEnvFiles(dir, target);
-    assert.deepEqual(added.sort(), ["PORT", "RESEND_API_KEY", "SITE_URL", "TRUST_PROXY", "WEB3FORMS_ACCESS_KEY"]);
-    assert.equal(added.join(" ").includes("11111111"), false, "values are never returned");
+    assert.deepEqual(added.sort(), ["NEWSLETTER_ENDPOINT", "PORT", "RESEND_API_KEY", "SITE_URL", "TRUST_PROXY"]);
+    assert.equal(added.join(" ").includes("re_test_12345"), false, "values are never returned");
     assert.deepEqual(target, {
-      WEB3FORMS_ACCESS_KEY: "11111111-2222-4333-8444-555555555555",
+      RESEND_API_KEY: "re_test_12345",
       SITE_URL: "https://vexora.example",
       TRUST_PROXY: "1",
       PORT: "8080",
-      RESEND_API_KEY: "",
+      NEWSLETTER_ENDPOINT: "",
     });
   });
 
@@ -474,12 +428,14 @@ describe("loadEnvFiles", () => {
     assert.deepEqual(devTarget, { A: "env", B: "local", C: "local", D: "local", E: "development-only" });
   });
 
-  it("feeds readEnv, so a key saved only in server/.env reaches readEnv", () => {
-    const dir = projectWith({ ".env": "WEB3FORMS_ACCESS_KEY=11111111-2222-4333-8444-555555555555\n" });
+  it("feeds readEnv, so Resend settings saved only in server/.env reach readEnv", () => {
+    const dir = projectWith({
+      ".env": "RESEND_API_KEY=re_test_12345\nCONTACT_TO_EMAIL=owner@example.com\nCONTACT_FROM_EMAIL=inquiries@example.com\n",
+    });
     const target: Record<string, string | undefined> = {};
-    assert.equal(isWeb3FormsConfigured(readEnv(target)), false);
+    assert.equal(isMailConfigured(readEnv(target)), false);
     loadEnvFiles(dir, target);
-    assert.equal(isWeb3FormsConfigured(readEnv(target)), true);
+    assert.equal(isMailConfigured(readEnv(target)), true);
   });
 
   it("does not read the file the development server uses in production mode", () => {
@@ -730,6 +686,7 @@ describe("inquiry email", () => {
     assert.equal(call.init.method, "POST");
     const headers = call.init.headers as Record<string, string>;
     assert.equal(headers.Authorization, "Bearer re_test_key");
+    assert.equal(headers["User-Agent"], "vexora-technology-website/1.0");
     const payload = JSON.parse(String(call.init.body)) as Record<string, unknown>;
     assert.equal(payload.from, "inquiries@example.com");
     assert.deepEqual(payload.to, ["owner@example.com"]);
@@ -756,28 +713,6 @@ describe("inquiry email", () => {
     const logged = log.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
     assert.match(logged, /422/);
     assert.doesNotMatch(logged, /asha@example\.com|catalogue|re_test_key/);
-  });
-
-  it("sends through Web3Forms from the server when WEB3FORMS_ACCESS_KEY is configured, without leaking the key", async () => {
-    const WEB3FORMS_KEY = "11111111-2222-4333-8444-555555555555";
-    const { impl, calls } = fakeFetch(() => new Response(JSON.stringify({ success: true }), { status: 200 }));
-    const status = await createMailSender(impl)(readEnv({ WEB3FORMS_ACCESS_KEY: WEB3FORMS_KEY }), inquiry);
-    assert.equal(status, "sent");
-    assert.equal(calls.length, 1);
-    const call = calls[0];
-    assert.ok(call);
-    assert.equal(call.url, "https://api.web3forms.com/submit");
-    assert.equal(call.init.method, "POST");
-    const payload = JSON.parse(String(call.init.body)) as Record<string, unknown>;
-    assert.equal(payload.access_key, WEB3FORMS_KEY);
-    assert.equal(payload.email, "asha@example.com");
-
-    const log = mock.method(console, "error", () => {});
-    const failed = fakeFetch(() => new Response("forbidden", { status: 403 }));
-    assert.equal(await createWeb3FormsSender(failed.impl)(readEnv({ WEB3FORMS_ACCESS_KEY: WEB3FORMS_KEY }), inquiry), "failed");
-    const logged = log.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
-    assert.match(logged, /403/);
-    assert.doesNotMatch(logged, /11111111-2222|asha@example\.com/);
   });
 });
 
@@ -1287,24 +1222,22 @@ describe("static files and routing", () => {
   });
 
   it("injects only non-secret feature flags and never leaks keys or endpoints in HTML or headers", async () => {
-    const WEB3FORMS_KEY = "11111111-2222-4333-8444-555555555555";
     const NEWSLETTER_URL = "https://news.example.com/hook?token=secret-token";
-    const on = await startHarness({ env: { WEB3FORMS_ACCESS_KEY: WEB3FORMS_KEY, NEWSLETTER_ENDPOINT: NEWSLETTER_URL } });
+    const on = await startHarness({ env: { ...MAIL_ENV, NEWSLETTER_ENDPOINT: NEWSLETTER_URL } });
     const page = await on.get("/contact");
-    assert.match(page.text, /<meta name="vexora-features" content="newsletter=1&amp;web3forms=1" \/>/);
-    assert.equal(page.text.includes(WEB3FORMS_KEY), false);
+    assert.match(page.text, /<meta name="vexora-features" content="newsletter=1" \/>/);
+    assert.equal(page.text.includes(MAIL_ENV.RESEND_API_KEY), false);
     assert.equal(page.text.includes("news.example.com"), false);
     assert.equal(page.text.includes("secret-token"), false);
-    assert.equal(JSON.stringify(page.headers).includes(WEB3FORMS_KEY), false);
+    assert.equal(JSON.stringify(page.headers).includes(MAIL_ENV.RESEND_API_KEY), false);
     assert.equal(JSON.stringify(page.headers).includes("news.example.com"), false);
 
     const policy = String(page.headers["content-security-policy"] ?? "");
     assert.match(policy, /connect-src 'self'(;|$)/);
-    assert.equal(policy.includes("web3forms"), false);
 
     const off = await startHarness();
     const offPage = await off.get("/");
-    assert.match(offPage.text, /<meta name="vexora-features" content="newsletter=0&amp;web3forms=0" \/>/);
+    assert.match(offPage.text, /<meta name="vexora-features" content="newsletter=0" \/>/);
   });
 
   it("handles POST /api/newsletter on the server without exposing the upstream endpoint", async () => {

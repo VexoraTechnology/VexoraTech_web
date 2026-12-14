@@ -76,8 +76,8 @@ describe("the legal pages stay true to the code", () => {
     for (const { file, text } of shipped) {
       const code = withoutComments(text);
       assert.doesNotMatch(code, /\bimport\.meta\.env\.VITE_/, `${file}: reads client-exposed VITE_ env variable`);
-      assert.doesNotMatch(code, /\b(WEB3FORMS_ACCESS_KEY|RESEND_API_KEY|NEWSLETTER_ENDPOINT|WEB3FORMS_ENDPOINT)\b/, `${file}: references server-only env or endpoint`);
-      assert.doesNotMatch(code, /api\.web3forms\.com|api\.resend\.com/, `${file}: references external mail provider endpoint`);
+      assert.doesNotMatch(code, /\b(RESEND_API_KEY|NEWSLETTER_ENDPOINT|CONTACT_TO_EMAIL|CONTACT_FROM_EMAIL)\b/, `${file}: references server-only env`);
+      assert.doesNotMatch(code, /api\.resend\.com/, `${file}: references external mail provider endpoint`);
     }
   });
 

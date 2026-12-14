@@ -98,10 +98,9 @@ A variable that is already set in the environment wins over the files, so on a h
 | `PORT`                   | `3000`                  | Port for `npm start`                                                                          |
 | `TRUST_PROXY`            | `false`                 | `false`, `true` (one proxy) or a number from 1 to 5: how many reverse proxies or CDNs sit in front of the server. See [Deploying](#deploying). |
 | `CONTACT_DB_PATH`        | `data/inquiries.sqlite` | SQLite file holding inquiries. Needs persistent, writable storage.                            |
-| `WEB3FORMS_ACCESS_KEY`   | empty                   | Server-only Web3Forms access key. Kept strictly on the server and never bundled into browser JS. Use this **or** Resend, not both. See [Email notifications](#email-notifications). |
 | `RESEND_API_KEY`         | empty                   | Optional email notification through Resend. Set all three of these or none.                    |
 | `CONTACT_TO_EMAIL`       | empty                   | Where inquiry emails go                                                                       |
-| `CONTACT_FROM_EMAIL`     | empty                   | Sender address. Its domain must be verified in your Resend account.                           |
+| `CONTACT_FROM_EMAIL`     | empty                   | Sender address (`onboarding@resend.dev` for test mode, or a verified domain sender).          |
 | `CONTACT_RATE_LIMIT`     | `5`                     | Accepted inquiries per address in each window                                                 |
 | `CONTACT_RATE_WINDOW_MS` | `900000` (15 minutes)   | Length of that window                                                                         |
 | `NEWSLETTER_ENDPOINT`    | empty                   | Optional. Server-side destination for `POST /api/newsletter` (`/api/newsletter` mock in dev or a full `https://` endpoint forwarded by the server). Leave empty to keep the default (below). |
@@ -114,31 +113,13 @@ posts to `/api/newsletter` on the same origin and the privacy policy text change
 
 ## Email notifications
 
-Every inquiry is saved in the database first. Email is an extra on top, and there are two ways to switch it on. Use one: the server
-refuses to start with both, so no inquiry is emailed twice. Both options run strictly on the server so no API key ever reaches the browser.
+Every inquiry is saved in the database first. Email notifications run strictly on the server through Resend so no API key ever
+reaches the browser.
 
-### Option A: Web3Forms
-
-1. Put your access key in `server/.env` as `WEB3FORMS_ACCESS_KEY=...`, or set that variable in your host's settings. Keep it out
-   of chat messages, issues and commits.
-2. Run `npm run build`, then `npm start`. The server reads `server/.env*` and never sends the key to the browser.
-3. Send a test inquiry. The start-up log says `Email notifications: on, sent by this server through Web3Forms.` and `mail_status`
-   records `sent` or `failed`.
-
-What to know:
-
-- **Server-side delivery.** The site's server checks, rate-limits, and saves each inquiry first, then posts to Web3Forms from the
-  server using `WEB3FORMS_ACCESS_KEY`. Note that Web3Forms's free plan may refuse server-side calls (`403 This method is not allowed`)
-  unless your account is on a plan that supports server calls / IP safelisting; if you see `failed` rows, use Option B (Resend) or
-  a server-enabled Web3Forms plan.
-- **Privacy.** Web3Forms receives what the visitor typed when notifying you. The Privacy Policy names Web3Forms automatically while
-  `WEB3FORMS_ACCESS_KEY` is configured on the server and stops naming it when it is not.
-
-### Option B: Resend
-
-Create a Resend account and verify your sending domain, then set `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL`
-(all three). The server sends a plain-text email after it has saved the inquiry and answered the visitor, and records `sent` or
-`failed` in `mail_status`. The key stays on the server and never reaches the browser.
+Create a Resend account and set `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL` (all three) in `server/.env` or your
+host's environment. For initial testing before domain verification, Resend supports `onboarding@resend.dev` as the sender to your
+own Resend account email; for production, verify your domain and use an address on that domain. The server sends a plain-text
+email after it has saved the inquiry and answered the visitor, and records `sent` or `failed` in `mail_status`.
 
 ## Deploying
 
@@ -158,7 +139,7 @@ It is not a static-only site: the contact form needs the server.
   visitors connect directly.
 - **Storage.** Mount a persistent volume where `CONTACT_DB_PATH` points and make sure the server's user can write there. The file
   is created with owner-only permissions where the system allows it. Back up the whole `data/` folder.
-- **Email key.** If you use Web3Forms, set `WEB3FORMS_ACCESS_KEY` in `server/.env` or your host's server environment (see [Email notifications](#email-notifications)).
+- **Email key.** Set `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL` in `server/.env` or your host's server environment (see [Email notifications](#email-notifications)).
 - **One instance.** The rate limiter lives in memory, so run a single process. With several copies, each one counts separately.
 - **Health check.** `GET /api/health` answers `{"ok":true}`.
 - **Start-up warning.** If `dist/index.html` has no SEO markers the server warns that every page would share one title.
@@ -188,7 +169,7 @@ node --disable-warning=ExperimentalWarning -e "const {DatabaseSync}=require('nod
 4. Valid submissions are limited per address (default 5 per 15 minutes). Too many gets HTTP 429 with a `Retry-After` header.
 5. The inquiry is written to the database first. Only then does the visitor see success. If the write fails they see an error, never
    a false success.
-6. If Resend or Web3Forms is configured on the server, the server sends the inquiry email after the response has been sent.
+6. If Resend is configured on the server, the server sends the inquiry email after the response has been sent.
 
 What is stored: the seven form fields, a timestamp and the mail status. **Not stored:** IP address, browser details or cookies.
 The address used for rate limiting is kept in memory only. Message contents and addresses are never written to the server log.
@@ -202,7 +183,7 @@ The address used for rate limiting is kept in memory only. Message contents and 
 - **Same-origin only:** the API refuses cross-site requests, anything that is not JSON, and bodies over 32 KB.
 - **No cookies, local storage or analytics, and no third-party client requests.** Fonts are self-hosted through npm packages. Tests
   fail if code that would break this is added, including any new web address or `VITE_` environment variable in client source.
-- **Secrets** (`WEB3FORMS_ACCESS_KEY`, `RESEND_API_KEY`, `NEWSLETTER_ENDPOINT`) live strictly in `server/.env*` / the server's
+- **Secrets** (`RESEND_API_KEY`, `NEWSLETTER_ENDPOINT`) live strictly in `server/.env*` / the server's
   environment, never reach the browser bundle, and a test fails if anything shaped like a key is written into client code.
 - Hidden files (other than `.well-known`) and anything outside `dist/` cannot be requested.
 - No system is perfectly secure. Keep dependencies up to date (`npm audit`, Dependabot or Renovate) and keep Node patched.
@@ -235,14 +216,11 @@ The address used for rate limiting is kept in memory only. Message contents and 
 - **Content rules:** no placeholder text, no unverified statistics or awards, every internal link points to a real page, disabled
   footer links point to pages that do not exist, services/products/projects are consistent.
 - **Legal pages:** every heading the brief requires is present, and the text makes no claim the code does not back up.
-- **Server:** success and every failure path of `POST /api/contact`, bot traps, rate limiting (including proxies and concurrent
-  requests), what is and is not stored or logged, email payload, security headers, page titles, 404 status, sitemap, robots,
+- **Server:** success and every failure path of `POST /api/contact`, `POST /api/newsletter`, bot traps, rate limiting (including proxies and concurrent
+  requests), what is and is not stored or logged, Resend email payload and headers, security headers, page titles, 404 status, sitemap, robots,
   static files and path traversal.
-- **Web3Forms:** the request the browser sends (fields, headers, no cookies, no referrer), what happens when Web3Forms refuses it,
-  the network fails or it takes too long, how the key is read and checked, that the server's security policy opens up only when a
-  key is set, how `.env` files are read, and that the privacy and cookie pages name Web3Forms exactly when it is on.
-- **Privacy guards:** a test that scans the source for cookies, local storage, analytics, tracking calls and any web address that
-  is not on a short list, and that keeps the Web3Forms request inside its own file.
+- **Privacy guards:** a test that scans the source for cookies, local storage, analytics, tracking calls, `VITE_` env exposure, and any web address that
+  is not on a short list.
 
 Manual checks worth doing before launch:
 
@@ -253,34 +231,6 @@ Manual checks worth doing before launch:
 4. Turn on "reduce motion" in your operating system: no tilt, sparks or fades.
 5. `curl -I https://your-domain/` shows the security headers; `/sitemap.xml` and `/robots.txt` use your domain; a made-up
    address returns 404.
-
-### What has and has not been run
-
-Run while building this: the 90 server tests, 140 logic tests (through a small Vitest stand-in), a strict type-check of the
-production code and server, and three kinds of browser-level run in Chromium against the real server code and a real SQLite file:
-
-- **75 checks with Resend as the email option** (a stand-in plays Resend): validation, saving, the Resend request, bot traps, rate
-  limit, the footer hand-off, no cookies, no console or CSP errors, and no request leaving the site;
-- **59 checks with Web3Forms switched on**, using a stand-in for Web3Forms that answers success, a 403 refusal, a dropped
-  connection, or nothing at all. They show that the email request is made only after the inquiry is saved, once per inquiry,
-  with the right fields and no cookies or referrer; that the visitor still sees success in every failure case; that spam and
-  rate-limited submissions never trigger it; and that the privacy pages name Web3Forms;
-- **18 checks that start the real `server/index.ts`** with different `.env` files (key read from `.env`, the host's own setting
-  winning, both email options refused, a mistyped key refused, no secret ever printed).
-
-Every page was also checked at six widths for horizontal scrolling. The new tests were tried against deliberately broken code to
-confirm they fail when they should.
-
-**Not run**, because packages could not be installed in that environment: `npm install`, the real Vite build, Vitest itself (so
-the Testing Library component tests such as `Footer.test.tsx` and `subscribe.test.ts` are untested), Oxlint, and the real Motion
-and React Router packages (the pages were rendered with stand-ins for those two). React, React Router, Motion, Vite and Vitest
-types were checked against stand-in declarations, so prop-level typing against the real packages is unconfirmed. Expect to fix a
-small number of issues on the first `npm run check`.
-
-**Web3Forms itself was never contacted.** No real key was available and the network is closed in that environment, so no real
-email was sent. The request follows Web3Forms's documentation (a JSON `POST` to `https://api.web3forms.com/submit`), but its real
-answers, its CORS behaviour from your domain and the delivery to your inbox are untested. After you set the key, send one real
-inquiry and check that the email arrives.
 
 ## Design notes and third-party code
 
@@ -312,6 +262,6 @@ These need information only you have. The site is deliberately silent on them un
       but they are a starting point, not legal advice. Have a qualified professional review them, and fill in `legalSettings`
       (`entityName`, `governingLaw`, `lastUpdated`) in `legal.ts`. If you later add analytics, accounts, a CRM, a newsletter service or
       cookies, update the pages in the same change.
-- [ ] **Email notifications:** pick one in `server/.env`. **Web3Forms:** set `WEB3FORMS_ACCESS_KEY`, send a real test inquiry and check `mail_status` and inbox delivery. **Resend:** verify your sending domain, then set `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL`. See [Email notifications](#email-notifications).
+- [ ] **Email notifications:** in `server/.env`, set `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL`, send a real test inquiry and check `mail_status` and inbox delivery. See [Email notifications](#email-notifications).
 - [ ] **Hosting:** HTTPS, `SITE_URL`, the correct `TRUST_PROXY`, and a persistent, backed-up `data/` volume.
 - [ ] **Run `npm run check` and `npm run build`**, fix anything the first real install turns up, and deploy.

@@ -12,10 +12,9 @@ function formatDate(iso: string): string {
 
 /** One template for all four legal pages: a table of contents beside long-form sections, set in a comfortable reading width. */
 export default function Legal({ slug }: { readonly slug: string }) {
-  // The text follows the site's real behavior: the footer's email box changes when a newsletter service is connected, and the
-  // privacy and cookie pages name Web3Forms when the contact form sends its email notification through it.
-  const { newsletter, web3forms } = getRuntimeFeatures();
-  const page = getLegalPage(slug, { newsletter, web3forms });
+  // The text follows the site's real behavior: the footer's email box changes when a newsletter service is connected.
+  const { newsletter } = getRuntimeFeatures();
+  const page = getLegalPage(slug, { newsletter });
   if (!page) return <NotFound />;
 
   return (

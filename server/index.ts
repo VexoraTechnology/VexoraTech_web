@@ -12,9 +12,9 @@ import { isKnownPath } from "../src/lib/routes.ts";
 import { resolveSiteUrl } from "../src/lib/seo.ts";
 import { handleContact } from "./contact.ts";
 import { openInquiryStore, type InquiryStore } from "./db.ts";
-import { isMailConfigured, isNewsletterConfigured, isWeb3FormsConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
+import { isNewsletterConfigured, loadEnvFiles, readEnv, type ServerEnv } from "./env.ts";
 import { isSecureRequest, requestOrigin, securityHeaders, sendJson } from "./http.ts";
-import { createMailSender, type MailSender } from "./mail.ts";
+import { createResendSender, mailModeSummary, type MailSender } from "./mail.ts";
 import { handleNewsletter } from "./newsletter.ts";
 import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
 import { injectRuntimeFeatures, injectSeo, renderRobots, renderSitemap, SEO_START } from "./seo.ts";
@@ -75,7 +75,7 @@ export function createApp(options: AppOptions): { readonly listener: RequestList
   const newsletterLimiter = options.newsletterLimiter ?? createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs, ...(now ? { now } : {}) });
   const root = resolve(distDir);
   const indexFile = join(root, "index.html");
-  const features = { newsletter: isNewsletterConfigured(env), web3forms: isWeb3FormsConfigured(env) };
+  const features = { newsletter: isNewsletterConfigured(env) };
 
   let html: { mtimeMs: number; text: string } | undefined;
   const loadHtml = async (): Promise<string | null> => {
@@ -244,7 +244,7 @@ export function start(env: ServerEnv = readEnv()): Server {
     distDir,
     store,
     limiter: createRateLimiter({ limit: env.rateLimit, windowMs: env.rateWindowMs }),
-    mail: createMailSender(),
+    mail: createResendSender(),
   });
 
   const server = createServer(app.listener);
@@ -253,12 +253,7 @@ export function start(env: ServerEnv = readEnv()): Server {
   server.keepAliveTimeout = 5_000;
   server.listen(env.port, () => {
     console.log(`Vexora Technology is running on port ${env.port}.`);
-    const notifications = isMailConfigured(env)
-      ? "on, sent by this server through Resend"
-      : isWeb3FormsConfigured(env)
-        ? "on, sent by this server through Web3Forms"
-        : "off";
-    console.log(`Inquiries are stored in ${dbFile}. Email notifications: ${notifications}.`);
+    console.log(`Inquiries are stored in ${dbFile}. Email notifications: ${mailModeSummary(env)}.`);
     if (!env.siteUrl && !company.website) console.log("SITE_URL is not set: canonical links and the sitemap use each request's own host.");
   });
 
